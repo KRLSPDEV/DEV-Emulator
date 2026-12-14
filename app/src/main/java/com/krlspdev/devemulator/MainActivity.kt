@@ -43,7 +43,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +72,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun DevEmulatorApp() {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var performanceProfile by rememberSaveable { mutableStateOf("Balanced") }
     val tabs = listOf("Home", "Library", "Performance", "Settings")
     val tabIcons = listOf(Icons.Default.Home, Icons.Default.Gamepad, Icons.Default.Memory, Icons.Default.Settings)
     val isTablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -110,8 +113,8 @@ private fun DevEmulatorApp() {
                     when (selectedTab) {
                         0 -> HomeScreen(onLibrary = { selectedTab = 1 }, isTablet = isTablet)
                         1 -> SimpleScreen("Your library", "Your imported PC games will appear here.")
-                        2 -> SimpleScreen("Performance", "Performance profiles and graphics options will live here.")
-                        else -> SimpleScreen("Settings", "Customize the DEV Emulator experience.")
+                        2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it }, isTablet)
+                        else -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it }, isTablet)
                     }
                 }
             }
@@ -262,6 +265,108 @@ private fun DeviceCard() {
         }
         Spacer(Modifier.height(8.dp))
         Text("Hardware details will be detected on your phone.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun PerformanceSettingsScreen(
+    selectedProfile: String,
+    onProfileSelected: (String) -> Unit,
+    isTablet: Boolean
+) {
+    val profiles = listOf(
+        Triple("Battery saver", "Prioritizes lower power use and a cooler device.", "LOW POWER"),
+        Triple("Balanced", "A middle-ground preset for everyday use.", "RECOMMENDED"),
+        Triple("Performance", "Prioritizes responsiveness when the device has room.", "HIGHER LOAD")
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text("PERFORMANCE SETTINGS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text(
+            "Choose how DEV Emulator should prioritize your device.",
+            color = Muted,
+            fontSize = 13.sp
+        )
+
+        if (isTablet) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                profiles.forEach { profile ->
+                    ProfileCard(
+                        profile = profile,
+                        selected = selectedProfile == profile.first,
+                        onClick = { onProfileSelected(profile.first) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        } else {
+            profiles.forEach { profile ->
+                ProfileCard(
+                    profile = profile,
+                    selected = selectedProfile == profile.first,
+                    onClick = { onProfileSelected(profile.first) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF20152B)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("ENGINE STATUS", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Text(
+                "These presets currently save your in-app preference only. CPU/GPU limits, frame rate, resolution scaling, and game compatibility controls will become active when the emulation engine is integrated.",
+                color = Muted,
+                fontSize = 11.sp,
+                lineHeight = 17.sp
+            )
+        }
+        Text(
+            "Selected: $selectedProfile",
+            color = Purple,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun ProfileCard(
+    profile: Triple<String, String, String>,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (selected) Color(0xFF29183B) else Panel)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                profile.first,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            if (selected) {
+                Text("ACTIVE", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+        Text(profile.second, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Text(profile.third, color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+        if (selected) {
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Purple))
+        }
     }
 }
 
