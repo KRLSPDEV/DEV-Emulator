@@ -98,6 +98,8 @@ private fun DevEmulatorApp() {
     var fpsLimit by rememberSaveable { mutableStateOf(prefs.getString("fps_limit", "60 FPS") ?: "60 FPS") }
     var cpuEngine by rememberSaveable { mutableStateOf(prefs.getString("cpu_engine", "Auto") ?: "Auto") }
     var graphicsRenderer by rememberSaveable { mutableStateOf(prefs.getString("graphics_renderer", "Auto") ?: "Auto") }
+    var framePacing by rememberSaveable { mutableStateOf(prefs.getString("frame_pacing", "Stable (recommended)") ?: "Stable (recommended)") }
+    var adaptiveWorkload by rememberSaveable { mutableStateOf(prefs.getBoolean("adaptive_workload", true)) }
     var controlLayout by rememberSaveable { mutableStateOf(prefs.getString("control_layout", "Classic") ?: "Classic") }
     var joystickScale by rememberSaveable { mutableStateOf(prefs.getFloat("joystick_scale", 1f)) }
     var buttonScale by rememberSaveable { mutableStateOf(prefs.getFloat("button_scale", 1f)) }
@@ -263,6 +265,10 @@ private fun DevEmulatorApp() {
                             { cpuEngine = it; prefs.edit().putString("cpu_engine", it).apply() },
                             graphicsRenderer,
                             { graphicsRenderer = it; prefs.edit().putString("graphics_renderer", it).apply() },
+                            framePacing,
+                            { framePacing = it; prefs.edit().putString("frame_pacing", it).apply() },
+                            adaptiveWorkload,
+                            { adaptiveWorkload = it; prefs.edit().putBoolean("adaptive_workload", it).apply() },
                             isTablet
                         )
                         else -> ControlSettingsScreen(
@@ -746,6 +752,10 @@ private fun PerformanceSettingsScreen(
     onCpuEngineChange: (String) -> Unit,
     graphicsRenderer: String,
     onGraphicsRendererChange: (String) -> Unit,
+    framePacing: String,
+    onFramePacingChange: (String) -> Unit,
+    adaptiveWorkload: Boolean,
+    onAdaptiveWorkloadChange: (Boolean) -> Unit,
     isTablet: Boolean
 ) {
     val context = LocalContext.current
@@ -866,6 +876,21 @@ private fun PerformanceSettingsScreen(
             SettingChoices("GRAPHICS RENDERER", graphicsRenderer,
                 listOf("Auto", "VirGL", "Zink", "Turnip (supported Adreno devices)", "System compatible renderer"),
                 onGraphicsRendererChange, "Auto is selected. Renderer availability depends on the device, drivers and engine build.")
+            SettingChoices("FRAME PACING", framePacing,
+                listOf("Stable (recommended)", "Performance"),
+                onFramePacingChange, "Stable pacing prioritizes even frame delivery over chasing peak FPS. Requires engine support.")
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF211B2B))
+                    .clickable { onAdaptiveWorkloadChange(!adaptiveWorkload) }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("ADAPTIVE WORKLOAD", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Allow a compatible runtime to lower rendering workload when performance drops.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                }
+                Text(if (adaptiveWorkload) "ON" else "OFF", color = if (adaptiveWorkload) Pink else Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Text("Recommended setup: 60 FPS + Stable frame pacing + Adaptive workload ON. This is a saved runtime profile, not a live FPS guarantee.", color = Pink, fontSize = 10.sp, lineHeight = 15.sp)
         }
 
         Column(
@@ -875,7 +900,7 @@ private fun PerformanceSettingsScreen(
         ) {
             Text("ENGINE STATUS", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             Text(
-                "Performance profiles and resolution scaling are saved as preferences. They do not change CPU/GPU behavior or game rendering until the emulation engine is integrated.",
+                "Performance profiles, FPS limit, frame pacing, adaptive workload and renderer choices are saved runtime preferences. They do not change game FPS or rendering until a compatible emulation engine is integrated and tested.",
                 color = Muted,
                 fontSize = 11.sp,
                 lineHeight = 17.sp
