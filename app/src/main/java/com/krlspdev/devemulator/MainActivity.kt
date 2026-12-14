@@ -94,6 +94,10 @@ private fun DevEmulatorApp() {
     val deviceRecommendation = remember(context) { detectDeviceRecommendation(context) }
     var performanceProfile by rememberSaveable { mutableStateOf(prefs.getString("performance_profile", deviceRecommendation.profile) ?: deviceRecommendation.profile) }
     var resolutionScale by rememberSaveable { mutableIntStateOf(prefs.getInt("resolution_scale", deviceRecommendation.resolution)) }
+    var gameResolution by rememberSaveable { mutableStateOf(prefs.getString("game_resolution", "Native (device resolution)") ?: "Native (device resolution)") }
+    var fpsLimit by rememberSaveable { mutableStateOf(prefs.getString("fps_limit", "60 FPS") ?: "60 FPS") }
+    var cpuEngine by rememberSaveable { mutableStateOf(prefs.getString("cpu_engine", "Auto") ?: "Auto") }
+    var graphicsRenderer by rememberSaveable { mutableStateOf(prefs.getString("graphics_renderer", "Auto") ?: "Auto") }
     var controlLayout by rememberSaveable { mutableStateOf(prefs.getString("control_layout", "Classic") ?: "Classic") }
     var joystickScale by rememberSaveable { mutableStateOf(prefs.getFloat("joystick_scale", 1f)) }
     var buttonScale by rememberSaveable { mutableStateOf(prefs.getFloat("button_scale", 1f)) }
@@ -251,6 +255,14 @@ private fun DevEmulatorApp() {
                             resolutionScale,
                             { resolutionScale = it; prefs.edit().putInt("resolution_scale", it).apply() },
                             deviceRecommendation,
+                            gameResolution,
+                            { gameResolution = it; prefs.edit().putString("game_resolution", it).apply() },
+                            fpsLimit,
+                            { fpsLimit = it; prefs.edit().putString("fps_limit", it).apply() },
+                            cpuEngine,
+                            { cpuEngine = it; prefs.edit().putString("cpu_engine", it).apply() },
+                            graphicsRenderer,
+                            { graphicsRenderer = it; prefs.edit().putString("graphics_renderer", it).apply() },
                             isTablet
                         )
                         else -> ControlSettingsScreen(
@@ -688,12 +700,52 @@ private fun detectDeviceRecommendation(context: android.content.Context): Device
 }
 
 @Composable
+private fun SettingChoices(
+    title: String,
+    selected: String,
+    options: List<String>,
+    onSelected: (String) -> Unit,
+    note: String
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(title, color = Purple, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+        options.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                pair.forEach { option ->
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                            .background(if (selected == option) Violet else Color(0xFF211B2B))
+                            .clickable { onSelected(option) }
+                            .padding(horizontal = 8.dp, vertical = 11.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(option, color = if (selected == option) Color.White else Muted,
+                            fontSize = 9.sp, fontWeight = if (selected == option) FontWeight.Bold else FontWeight.Medium)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        Text("Selected: $selected", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text(note, color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+    }
+}
+
+@Composable
 private fun PerformanceSettingsScreen(
     selectedProfile: String,
     onProfileSelected: (String) -> Unit,
     resolutionScale: Int,
     onResolutionScaleChange: (Int) -> Unit,
     recommendation: DeviceRecommendation,
+    gameResolution: String,
+    onGameResolutionChange: (String) -> Unit,
+    fpsLimit: String,
+    onFpsLimitChange: (String) -> Unit,
+    cpuEngine: String,
+    onCpuEngineChange: (String) -> Unit,
+    graphicsRenderer: String,
+    onGraphicsRendererChange: (String) -> Unit,
     isTablet: Boolean
 ) {
     val context = LocalContext.current
@@ -793,6 +845,27 @@ private fun PerformanceSettingsScreen(
             }
             Text("Selected: ${resolutionScale}% of the game's target render resolution", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text("Saved preference only for now. It will change actual game rendering after the graphics/emulation engine is integrated.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF29183B), Panel))).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("ADVANCED EMULATOR SETTINGS", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Text("Saved configuration for the future game runtime. Options are not applied to game execution until a compatible engine is connected.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            SettingChoices("GAME RESOLUTION", gameResolution,
+                listOf("Native (device resolution)", "1920 × 1080", "1600 × 900", "1280 × 720", "960 × 540"),
+                onGameResolutionChange, "Native selection follows the device's reported screen size when a renderer is available.")
+            SettingChoices("FPS LIMIT", fpsLimit,
+                listOf("30 FPS", "60 FPS", "100 FPS", "120 FPS", "144 FPS", "Unlimited FPS"),
+                onFpsLimitChange, "60 FPS is selected by default. Actual frame limiting requires runtime support.")
+            SettingChoices("CPU TRANSLATION ENGINE", cpuEngine,
+                listOf("Auto", "Box64", "Box86"),
+                onCpuEngineChange, "Auto is selected. Box64/Box86 cannot run until their native runtime components are integrated.")
+            SettingChoices("GRAPHICS RENDERER", graphicsRenderer,
+                listOf("Auto", "VirGL", "Zink", "Turnip (supported Adreno devices)", "System compatible renderer"),
+                onGraphicsRendererChange, "Auto is selected. Renderer availability depends on the device, drivers and engine build.")
         }
 
         Column(
