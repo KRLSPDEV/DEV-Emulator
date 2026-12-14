@@ -91,8 +91,9 @@ private fun DevEmulatorApp() {
         context.getSharedPreferences("dev_emulator_settings", android.content.Context.MODE_PRIVATE)
     }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var performanceProfile by rememberSaveable { mutableStateOf(prefs.getString("performance_profile", "Balanced") ?: "Balanced") }
-    var resolutionScale by rememberSaveable { mutableStateOf(prefs.getInt("resolution_scale", 100)) }
+    val deviceRecommendation = remember(context) { detectDeviceRecommendation(context) }
+    var performanceProfile by rememberSaveable { mutableStateOf(prefs.getString("performance_profile", deviceRecommendation.profile) ?: deviceRecommendation.profile) }
+    var resolutionScale by rememberSaveable { mutableIntStateOf(prefs.getInt("resolution_scale", deviceRecommendation.resolution)) }
     var controlLayout by rememberSaveable { mutableStateOf(prefs.getString("control_layout", "Classic") ?: "Classic") }
     var joystickScale by rememberSaveable { mutableStateOf(prefs.getFloat("joystick_scale", 1f)) }
     var buttonScale by rememberSaveable { mutableStateOf(prefs.getFloat("button_scale", 1f)) }
@@ -244,7 +245,14 @@ private fun DevEmulatorApp() {
                             onImportSteamManifests = { steamManifestLauncher.launch(arrayOf("*/*")) },
                             onOpenController = { showController = true }
                         )
-                        2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it; prefs.edit().putString("performance_profile", it).apply() }, resolutionScale, { resolutionScale = it; prefs.edit().putInt("resolution_scale", it).apply() }, isTablet)
+                        2 -> PerformanceSettingsScreen(
+                            performanceProfile,
+                            { performanceProfile = it; prefs.edit().putString("performance_profile", it).apply() },
+                            resolutionScale,
+                            { resolutionScale = it; prefs.edit().putInt("resolution_scale", it).apply() },
+                            deviceRecommendation,
+                            isTablet
+                        )
                         else -> ControlSettingsScreen(
                             controlLayout, { controlLayout = it; prefs.edit().putString("control_layout", it).apply() },
                             joystickScale, { joystickScale = it; prefs.edit().putFloat("joystick_scale", it).apply() },
@@ -643,21 +651,55 @@ private fun DeviceCard() {
     }
 }
 
+private data class DeviceRecommendation(
+    val profile: String,
+    val resolution: Int,
+    val cpuCores: Int,
+    val abi: String,
+    val hardwareHint: String,
+    val reason: String
+)
+
+private fun detectDeviceRecommendation(context: android.content.Context): DeviceRecommendation {
+    val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+    val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+    val ramGb = (memory.totalMem / (1024L * 1024L * 1024L)).toInt().coerceAtLeast(1)
+    val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+    val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+    val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.orEmpty() else Build.HARDWARE.orEmpty()
+    val hardwareText = "${Build.MANUFACTURER} ${Build.MODEL} $soc".lowercase()
+    val maliOrMediatek = hardwareText.contains("mali") || hardwareText.contains("mediatek") ||
+        hardwareText.contains("mt6789") || hardwareText.contains("helio g99")
+    val lowTier = manager.isLowRamDevice || ramGb <= 4 || cores <= 4
+    val midTier = !lowTier && (ramGb <= 6 || cores <= 6 || maliOrMediatek)
+    val profile = when { lowTier -> "Battery saver"; midTier -> "Balanced"; else -> "Performance" }
+    val resolution = when { lowTier -> 50; midTier -> 75; else -> 100 }
+    val reason = when {
+        lowTier -> "Conservative preset for limited memory or CPU capacity. Start with lighter games and lower graphics."
+        midTier -> "Balanced preset to reduce graphics workload while retaining a responsive experience."
+        else -> "Higher starting preset based on reported memory and CPU capacity. Reduce it if a game stutters or heats up."
+    }
+    val hint = when {
+        maliOrMediatek -> "MediaTek/Mali-family hint; graphics compatibility must be tested"
+        hardwareText.contains("adreno") || hardwareText.contains("qualcomm") -> "Qualcomm/Adreno-family hint; driver support varies"
+        else -> "Graphics chipset not reliably identified by Android"
+    }
+    return DeviceRecommendation(profile, resolution, cores, abi, hint, reason)
+}
+
 @Composable
 private fun PerformanceSettingsScreen(
     selectedProfile: String,
     onProfileSelected: (String) -> Unit,
     resolutionScale: Int,
     onResolutionScaleChange: (Int) -> Unit,
+    recommendation: DeviceRecommendation,
     isTablet: Boolean
 ) {
     val context = LocalContext.current
     val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
     val memoryInfo = android.app.ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
     val totalRamGb = (memoryInfo.totalMem / (1024L * 1024L * 1024L)).toInt().coerceAtLeast(1)
-    val lowRamDevice = activityManager.isLowRamDevice || totalRamGb <= 4
-    val suggestedProfile = if (lowRamDevice) "Battery saver" else "Balanced"
-    val suggestedResolution = if (lowRamDevice) 50 else if (totalRamGb <= 6) 75 else 100
     val deviceLabel = listOf(Build.MANUFACTURER, Build.MODEL).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Android device" }
 
     val profiles = listOf(
@@ -686,12 +728,23 @@ private fun PerformanceSettingsScreen(
             Text("DEVICE DETECTED", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             Text(deviceLabel, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Text("Android ${Build.VERSION.RELEASE}  •  ${totalRamGb} GB RAM (reported)", color = Muted, fontSize = 11.sp)
+            Text("Recommended: ${recommendation.profile} • ${recommendation.resolution}% resolution",
+                color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("CPU: ${recommendation.cpuCores} logical cores • ABI: ${recommendation.abi} • ${recommendation.hardwareHint}",
+                color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Text(recommendation.reason, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Button(
+                onClick = {
+                    onProfileSelected(recommendation.profile)
+                    onResolutionScaleChange(recommendation.resolution)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Violet),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("APPLY RECOMMENDED SETTINGS", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
             Text(
-                "Suggested starting point: $suggestedProfile • $suggestedResolution% resolution",
-                color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold
-            )
-            Text(
-                "This is a hardware-based suggestion, not a benchmark. Change it after testing each game. Actual game tuning needs the emulation engine.",
+                "Recommendations use Android-reported RAM, CPU core count and device/ABI hints. They are starting points, not benchmarks. Actual game tuning requires the emulator engine.",
                 color = Muted, fontSize = 10.sp, lineHeight = 15.sp
             )
         }
