@@ -133,9 +133,9 @@ private fun DevEmulatorApp() {
                 runCatching {
                     val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                         ?: return@runCatching null
-                    val name = Regex(""" "name"\\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
+                    val name = Regex(""" "name"\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
                         ?: return@runCatching null
-                    val installDir = Regex(""" "installdir"\\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
+                    val installDir = Regex(""" "installdir"\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
                         ?: name
                     val entry = "$uri\t$name ($installDir)"
                     entry
