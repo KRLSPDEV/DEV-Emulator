@@ -1,6 +1,8 @@
 package com.krlspdev.devemulator
 
 import android.os.Bundle
+import android.os.Build
+import android.app.ActivityManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
@@ -649,6 +651,15 @@ private fun PerformanceSettingsScreen(
     onResolutionScaleChange: (Int) -> Unit,
     isTablet: Boolean
 ) {
+    val context = LocalContext.current
+    val activityManager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as ActivityManager
+    val memoryInfo = android.app.ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
+    val totalRamGb = (memoryInfo.totalMem / (1024L * 1024L * 1024L)).toInt().coerceAtLeast(1)
+    val lowRamDevice = activityManager.isLowRamDevice || totalRamGb <= 4
+    val suggestedProfile = if (lowRamDevice) "Battery saver" else "Balanced"
+    val suggestedResolution = if (lowRamDevice) 50 else if (totalRamGb <= 6) 75 else 100
+    val deviceLabel = listOf(Build.MANUFACTURER, Build.MODEL).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Android device" }
+
     val profiles = listOf(
         Triple("Battery saver", "Prioritizes lower power use and a cooler device.", "LOW POWER"),
         Triple("Balanced", "A middle-ground preset for everyday use.", "RECOMMENDED"),
@@ -666,6 +677,24 @@ private fun PerformanceSettingsScreen(
             color = Muted,
             fontSize = 13.sp
         )
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF29183B), Panel))).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text("DEVICE DETECTED", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Text(deviceLabel, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("Android ${Build.VERSION.RELEASE}  •  ${totalRamGb} GB RAM (reported)", color = Muted, fontSize = 11.sp)
+            Text(
+                "Suggested starting point: $suggestedProfile • $suggestedResolution% resolution",
+                color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold
+            )
+            Text(
+                "This is a hardware-based suggestion, not a benchmark. Change it after testing each game. Actual game tuning needs the emulation engine.",
+                color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+            )
+        }
 
         if (isTablet) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
