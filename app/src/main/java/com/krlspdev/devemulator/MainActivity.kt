@@ -183,7 +183,7 @@ private fun DevEmulatorApp() {
                         .fillMaxWidth()
                         .then(if (isTablet) Modifier.widthIn(max = 1120.dp) else Modifier)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = if (isTablet) 32.dp else 18.dp)
+                        .padding(horizontal = if (isTablet) 24.dp else 12.dp)
                 ) {
                     Header()
                     when (selectedTab) {
@@ -455,19 +455,19 @@ private fun ControllerStick(size: androidx.compose.ui.unit.Dp, active: Boolean, 
 @Composable
 private fun Header() {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 18.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+            modifier = Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
                 .background(Brush.linearGradient(listOf(Purple, Violet, Pink))),
             contentAlignment = Alignment.Center
         ) {
-            Text("D", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+            Text("D", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
         }
         Spacer(Modifier.width(11.dp))
         Column {
-            Text("DEV EMULATOR", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Text("DEV EMULATOR", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
             Text("PLAY BEYOND LIMITS", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         }
         Spacer(Modifier.weight(1f))
@@ -489,7 +489,7 @@ private fun HomeScreen(onLibrary: () -> Unit, isTablet: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(20.dp),
             verticalAlignment = Alignment.Top
         ) {
-            Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 HeroCard(onLibrary)
                 SectionTitle("QUICK ACCESS", "SHORTCUTS")
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -497,7 +497,7 @@ private fun HomeScreen(onLibrary: () -> Unit, isTablet: Boolean) {
                     QuickTile("Device", "Check hardware", Icons.Default.Memory, Modifier.weight(1f))
                 }
             }
-            Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SectionTitle("YOUR LIBRARY", "0 GAMES")
                 LibraryEmptyCard()
                 SectionTitle("DEVICE OVERVIEW", "DETECTED LOCALLY")
@@ -505,7 +505,7 @@ private fun HomeScreen(onLibrary: () -> Unit, isTablet: Boolean) {
             }
         }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HeroCard(onLibrary)
             SectionTitle("QUICK ACCESS", "SHORTCUTS")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -526,10 +526,10 @@ private fun HeroCard(onLibrary: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF291044), Color(0xFF130D20), Color(0xFF09080E))))
-            .padding(20.dp)
+             .padding(14.dp)
     ) {
         Column {
-            Text("YOUR PC GAMES.\\nON ANDROID.", color = Color.White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black)
+            Text("YOUR PC GAMES.\\nON ANDROID.", color = Color.White, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(8.dp))
             Text("A new way to explore your PC game library.", color = Muted, fontSize = 12.sp)
             Spacer(Modifier.height(17.dp))
@@ -545,7 +545,7 @@ private fun HeroCard(onLibrary: () -> Unit) {
 @Composable
 private fun LibraryEmptyCard() {
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(20.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(14.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
