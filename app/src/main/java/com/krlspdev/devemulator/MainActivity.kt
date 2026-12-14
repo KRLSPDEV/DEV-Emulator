@@ -90,6 +90,7 @@ private fun DevEmulatorApp() {
     }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var performanceProfile by rememberSaveable { mutableStateOf(prefs.getString("performance_profile", "Balanced") ?: "Balanced") }
+    var resolutionScale by rememberSaveable { mutableStateOf(prefs.getInt("resolution_scale", 100)) }
     var controlLayout by rememberSaveable { mutableStateOf(prefs.getString("control_layout", "Classic") ?: "Classic") }
     var joystickScale by rememberSaveable { mutableStateOf(prefs.getFloat("joystick_scale", 1f)) }
     var buttonScale by rememberSaveable { mutableStateOf(prefs.getFloat("button_scale", 1f)) }
@@ -241,7 +242,7 @@ private fun DevEmulatorApp() {
                             onImportSteamManifests = { steamManifestLauncher.launch(arrayOf("*/*")) },
                             onOpenController = { showController = true }
                         )
-                        2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it; prefs.edit().putString("performance_profile", it).apply() }, isTablet)
+                        2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it; prefs.edit().putString("performance_profile", it).apply() }, resolutionScale, { resolutionScale = it; prefs.edit().putInt("resolution_scale", it).apply() }, isTablet)
                         else -> ControlSettingsScreen(
                             controlLayout, { controlLayout = it; prefs.edit().putString("control_layout", it).apply() },
                             joystickScale, { joystickScale = it; prefs.edit().putFloat("joystick_scale", it).apply() },
@@ -644,6 +645,8 @@ private fun DeviceCard() {
 private fun PerformanceSettingsScreen(
     selectedProfile: String,
     onProfileSelected: (String) -> Unit,
+    resolutionScale: Int,
+    onResolutionScaleChange: (Int) -> Unit,
     isTablet: Boolean
 ) {
     val profiles = listOf(
@@ -688,12 +691,36 @@ private fun PerformanceSettingsScreen(
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Panel).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("GAME RESOLUTION SCALE", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Text("Lower rendering resolution can improve speed on supported games, at the cost of a softer image.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                listOf(100, 75, 50, 25).forEach { scale ->
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                            .background(if (resolutionScale == scale) Violet else Color(0xFF211B2B))
+                            .clickable { onResolutionScaleChange(scale) }
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("${scale}%", color = if (resolutionScale == scale) Color.White else Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Text("Selected: ${resolutionScale}% of the game's target render resolution", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("Saved preference only for now. It will change actual game rendering after the graphics/emulation engine is integrated.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                 .background(Color(0xFF20152B)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Text("ENGINE STATUS", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             Text(
-                "These presets currently save your in-app preference only. CPU/GPU limits, frame rate, resolution scaling, and game compatibility controls will become active when the emulation engine is integrated.",
+                "Performance profiles and resolution scaling are saved as preferences. They do not change CPU/GPU behavior or game rendering until the emulation engine is integrated.",
                 color = Muted,
                 fontSize = 11.sp,
                 lineHeight = 17.sp
