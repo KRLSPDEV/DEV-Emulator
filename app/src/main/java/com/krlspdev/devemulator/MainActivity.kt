@@ -64,6 +64,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Night = Color(0xFF08070D)
 private val Panel = Color(0xFF15111F)
@@ -99,54 +102,85 @@ private fun DevEmulatorApp() {
     var steamGames by rememberSaveable {
         mutableStateOf(prefs.getStringSet("steam_games", emptySet())?.toSet() ?: emptySet())
     }
+    var importingFiles by rememberSaveable { mutableStateOf(false) }
+    var importStatus by rememberSaveable { mutableStateOf("") }
+    val importScope = androidx.compose.runtime.rememberCoroutineScope()
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { selectedUris ->
         if (selectedUris.isNotEmpty()) {
-            val additions = selectedUris.map { uri ->
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(
-                        uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
+            importingFiles = true
+            importStatus = "Importing file details…"
+            importScope.launch {
+                val additions = withContext(Dispatchers.IO) {
+                    selectedUris.map { uri ->
+                        runCatching {
+                            runCatching {
+                                context.contentResolver.takePersistableUriPermission(
+                                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            }
+                            val displayName = context.contentResolver.query(
+                                uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                            )?.use { cursor ->
+                                if (cursor.moveToFirst()) cursor.getString(0) else null
+                            } ?: uri.lastPathSegment ?: "Imported game file"
+                            "${uri}\t${displayName}"
+                        }.getOrNull()
+                    }.filterNotNull()
                 }
-                val displayName = runCatching {
-                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                        ?.use { cursor ->
-                            if (cursor.moveToFirst()) cursor.getString(0) else null
-                        }
-                }.getOrNull() ?: uri.lastPathSegment ?: "Imported game file"
-                "${uri}\t${displayName}"
+                val merged = (importedGames + additions).distinctBy { it.substringBefore('\t') }
+                importedGames = merged
+                prefs.edit().putStringSet("imported_games", merged.toSet()).apply()
+                importingFiles = false
+                importStatus = if (additions.isEmpty()) "No readable files were selected." else "${additions.size} file(s) added. Only file details were imported."
             }
-            importedGames = (importedGames + additions).distinctBy { it.substringBefore('\t') }
-            prefs.edit().putStringSet("imported_games", importedGames.toSet()).apply()
         }
     }
     val steamManifestLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { selectedUris ->
         if (selectedUris.isNotEmpty()) {
-            val imported = selectedUris.mapNotNull { uri ->
-                runCatching {
-                    context.contentResolver.takePersistableUriPermission(
-                        uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
+            importingFiles = true
+            importStatus = "Reading Steam manifest details…"
+            importScope.launch {
+                val imported = withContext(Dispatchers.IO) {
+                    selectedUris.mapNotNull { uri ->
+                        runCatching {
+                            runCatching {
+                                context.contentResolver.takePersistableUriPermission(
+                                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            }
+                            val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                                val limit = 256 * 1024
+                                val buffer = CharArray(4096)
+                                buildString {
+                                    var total = 0
+                                    while (total < limit) {
+                                        val count = reader.read(buffer, 0, minOf(buffer.size, limit - total))
+                                        if (count <= 0) break
+                                        append(buffer, 0, count)
+                                        total += count
+                                    }
+                                }
+                            } ?: return@runCatching null
+                            val name = Regex(""" "name"\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
+                                ?: return@runCatching null
+                            val installDir = Regex(""" "installdir"\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
+                                ?: name
+                            "$uri\t$name ($installDir)"
+                        }.getOrNull()
+                    }
                 }
-                runCatching {
-                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: return@runCatching null
-                    val name = Regex(""" "name"\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
-                        ?: return@runCatching null
-                    val installDir = Regex(""" "installdir"\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
-                        ?: name
-                    val entry = "$uri\t$name ($installDir)"
-                    entry
-                }.getOrNull()
-            }
-            if (imported.isNotEmpty()) {
-                importedGames = (importedGames + imported).distinctBy { it.substringBefore('\t') }
-                steamGames = steamGames + imported
-                prefs.edit().putStringSet("imported_games", importedGames.toSet())
-                    .putStringSet("steam_games", steamGames).apply()
+                if (imported.isNotEmpty()) {
+                    importedGames = (importedGames + imported).distinctBy { it.substringBefore('\t') }
+                    steamGames = steamGames + imported
+                    prefs.edit().putStringSet("imported_games", importedGames.toSet())
+                        .putStringSet("steam_games", steamGames).apply()
+                }
+                importingFiles = false
+                importStatus = if (imported.isEmpty()) "No valid Steam manifests found." else "${imported.size} Steam game(s) added."
             }
         }
     }
@@ -191,6 +225,8 @@ private fun DevEmulatorApp() {
                         1 -> LibraryScreen(
                             games = importedGames,
                             steamGames = steamGames,
+                            importingFiles = importingFiles,
+                            importStatus = importStatus,
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
                             onRemove = { entry ->
                                 importedGames = importedGames.filterNot { it == entry }
@@ -244,6 +280,8 @@ private fun DevEmulatorApp() {
 private fun LibraryScreen(
     games: List<String>,
     steamGames: Set<String>,
+    importingFiles: Boolean,
+    importStatus: String,
     onImport: () -> Unit,
     onRemove: (String) -> Unit,
     onMarkSteam: (String) -> Unit,
@@ -252,7 +290,11 @@ private fun LibraryScreen(
 ) {
     var libraryFilter by rememberSaveable { mutableStateOf("All Games") }
     val visibleGames = if (libraryFilter == "Steam Games") games.filter { it in steamGames } else games
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (importingFiles || importStatus.isNotBlank()) {
+            Text(if (importingFiles) "IMPORTING IN BACKGROUND…" else importStatus,
+                color = if (importingFiles) Purple else Muted, fontSize = 10.sp)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("YOUR LIBRARY", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
