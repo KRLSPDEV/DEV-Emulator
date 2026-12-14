@@ -7,7 +7,6 @@ plugins {
 android {
     namespace = "com.krlspdev.devemulator"
     compileSdk = 35
-
     defaultConfig {
         applicationId = "com.krlspdev.devemulator"
         minSdk = 26
@@ -15,19 +14,12 @@ android {
         versionCode = 1
         versionName = "1.0.0-alpha01"
     }
-
-    buildFeatures {
-        compose = true
-    }
-
+    buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
 }
 
 dependencies {
@@ -39,5 +31,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("com.github.junrar:junrar:7.5.5")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
