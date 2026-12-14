@@ -120,6 +120,35 @@ private fun DevEmulatorApp() {
             prefs.edit().putStringSet("imported_games", importedGames.toSet()).apply()
         }
     }
+    val steamManifestLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selectedUris ->
+        if (selectedUris.isNotEmpty()) {
+            val imported = selectedUris.mapNotNull { uri ->
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                runCatching {
+                    val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: return@runCatching null
+                    val name = Regex("\\"name\\"\\s+\\"([^\\"]+)\\"").find(raw)?.groupValues?.get(1)
+                        ?: return@runCatching null
+                    val installDir = Regex("\\"installdir\\"\\s+\\"([^\\"]+)\\"").find(raw)?.groupValues?.get(1)
+                        ?: name
+                    val entry = "$uri\\t$name ($installDir)"
+                    entry
+                }.getOrNull()
+            }
+            if (imported.isNotEmpty()) {
+                importedGames = (importedGames + imported).distinctBy { it.substringBefore('\\t') }
+                steamGames = steamGames + imported
+                prefs.edit().putStringSet("imported_games", importedGames.toSet())
+                    .putStringSet("steam_games", steamGames).apply()
+            }
+        }
+    }
     val tabs = listOf("Home", "Library", "Performance", "Settings")
     val tabIcons = listOf(Icons.Default.Home, Icons.Default.Gamepad, Icons.Default.Memory, Icons.Default.Settings)
     val isTablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -172,6 +201,7 @@ private fun DevEmulatorApp() {
                                 steamGames = if (entry in steamGames) steamGames - entry else steamGames + entry
                                 prefs.edit().putStringSet("steam_games", steamGames).apply()
                             },
+                            onImportSteamManifests = { steamManifestLauncher.launch(arrayOf("*/*")) },
                             onOpenController = { showController = true }
                         )
                         2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it; prefs.edit().putString("performance_profile", it).apply() }, isTablet)
@@ -216,6 +246,7 @@ private fun LibraryScreen(
     onImport: () -> Unit,
     onRemove: (String) -> Unit,
     onMarkSteam: (String) -> Unit,
+    onImportSteamManifests: () -> Unit,
     onOpenController: () -> Unit
 ) {
     var libraryFilter by rememberSaveable { mutableStateOf("All Games") }
@@ -258,7 +289,12 @@ private fun LibraryScreen(
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Text("STEAM GAMES", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Mark imported game files as Steam titles to organize them here. Steam account syncing and game launching need additional integration.", color = Muted, fontSize = 10.sp)
+                Text("Import Steam appmanifest .acf files to add real game titles and install-folder names. You can usually find these in Steam's steamapps folder on a PC.", color = Muted, fontSize = 10.sp)
+                Button(onClick = onImportSteamManifests, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF245A9A)), shape = RoundedCornerShape(10.dp)) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Spacer(Modifier.width(7.dp))
+                    Text("IMPORT STEAM MANIFESTS")
+                }
             }
         }
         if (visibleGames.isEmpty()) {
@@ -320,7 +356,7 @@ private fun LibraryScreen(
             }
         }
         Text(
-            "Imported files are added to your library, but launching Windows games is not available until the Wine/Box64 runtime and game input bridge are integrated.",
+            "Steam manifest import stores game metadata only. Launching Windows games and Steam account syncing are not available until the compatibility runtime and official Steam integration are implemented.",
             color = Muted, fontSize = 10.sp, lineHeight = 15.sp
         )
     }
