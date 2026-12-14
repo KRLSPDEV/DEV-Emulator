@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 private val Night = Color(0xFF08070D)
 private val Panel = Color(0xFF15111F)
@@ -113,6 +114,10 @@ private fun DevEmulatorApp() {
         mutableStateOf(prefs.getStringSet("steam_games", emptySet())?.toSet() ?: emptySet())
     }
     var importingFiles by rememberSaveable { mutableStateOf(false) }
+    var importedMods by rememberSaveable {
+        mutableStateOf(prefs.getStringSet("imported_mods", emptySet())?.toList() ?: emptyList())
+    }
+    var modImportStatus by rememberSaveable { mutableStateOf("") }
     var importStatus by rememberSaveable { mutableStateOf("") }
     val importScope = androidx.compose.runtime.rememberCoroutineScope()
     val importLauncher = rememberLauncherForActivityResult(
@@ -144,6 +149,27 @@ private fun DevEmulatorApp() {
                 prefs.edit().putStringSet("imported_games", merged.toSet()).apply()
                 importingFiles = false
                 importStatus = if (additions.isEmpty()) "No readable files were selected." else "${additions.size} file(s) added. Only file details were imported."
+            }
+        }
+    }
+    val modArchiveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selectedUris ->
+        if (selectedUris.isNotEmpty()) {
+            importingFiles = true
+            modImportStatus = "Safely extracting mod archives…"
+            importScope.launch {
+                val results = withContext(Dispatchers.IO) {
+                    selectedUris.map { uri ->
+                        runCatching { extractZipModArchive(context, uri) }
+                            .fold({ it }, { "FAILED: ${it.message ?: "Unknown archive error"}" })
+                    }
+                }
+                val successes = results.filterNot { it.startsWith("FAILED:") }
+                importedMods = (importedMods + successes).distinct()
+                prefs.edit().putStringSet("imported_mods", importedMods.toSet()).apply()
+                importingFiles = false
+                modImportStatus = results.joinToString(" • ").ifBlank { "No mod archives selected." }
             }
         }
     }
@@ -238,6 +264,9 @@ private fun DevEmulatorApp() {
                             importingFiles = importingFiles,
                             importStatus = importStatus,
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
+                            importedMods = importedMods,
+                            modImportStatus = modImportStatus,
+                            onImportMods = { modArchiveLauncher.launch(arrayOf("application/zip", "application/java-archive", "application/octet-stream")) },
                             onRemove = { entry ->
                                 importedGames = importedGames.filterNot { it == entry }
                                 steamGames = steamGames - entry
@@ -312,6 +341,9 @@ private fun LibraryScreen(
     importingFiles: Boolean,
     importStatus: String,
     onImport: () -> Unit,
+    importedMods: List<String>,
+    modImportStatus: String,
+    onImportMods: () -> Unit,
     onRemove: (String) -> Unit,
     onMarkSteam: (String) -> Unit,
     onImportSteamManifests: () -> Unit,
@@ -339,6 +371,29 @@ private fun LibraryScreen(
                 Text("IMPORT GAME", fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Color(0xFF28143D), Panel))).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Text("CUSTOM MOD MANAGER", color = Pink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Import ZIP or JAR mod packs, including files downloaded from Buzzheavier. Archives are extracted into DEV Emulator's private mod storage with path-traversal protection.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Button(onClick = onImportMods, colors = ButtonDefaults.buttonColors(containerColor = Violet), shape = RoundedCornerShape(10.dp)) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(7.dp))
+                Text("IMPORT MOD ARCHIVES")
+            }
+            if (modImportStatus.isNotBlank()) Text(modImportStatus, color = Muted, fontSize = 9.sp)
+            Text("${importedMods.size} extracted mod archive(s)", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            importedMods.forEach { mod ->
+                Row(Modifier.fillMaxWidth().background(Color(0xFF21182D), RoundedCornerShape(8.dp)).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Gamepad, contentDescription = null, tint = Purple, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(mod, color = Color.White, fontSize = 10.sp, maxLines = 1)
+                }
+            }
+            Text("Current archive extractor: ZIP and JAR only. RAR/7Z, automatic game-specific installation, and mod activation require additional engine/format support.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("All Games", "Steam Games").forEach { filter ->
                 val selected = libraryFilter == filter
