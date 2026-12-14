@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -73,13 +74,17 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun DevEmulatorApp() {
+    val context = LocalContext.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("dev_emulator_settings", android.content.Context.MODE_PRIVATE)
+    }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var performanceProfile by rememberSaveable { mutableStateOf("Balanced") }
-    var controlLayout by rememberSaveable { mutableStateOf("Classic") }
-    var joystickScale by rememberSaveable { mutableStateOf(1f) }
-    var buttonScale by rememberSaveable { mutableStateOf(1f) }
-    var controlOpacity by rememberSaveable { mutableStateOf(0.85f) }
-    var invertLook by rememberSaveable { mutableStateOf(false) }
+    var performanceProfile by rememberSaveable { mutableStateOf(prefs.getString("performance_profile", "Balanced") ?: "Balanced") }
+    var controlLayout by rememberSaveable { mutableStateOf(prefs.getString("control_layout", "Classic") ?: "Classic") }
+    var joystickScale by rememberSaveable { mutableStateOf(prefs.getFloat("joystick_scale", 1f)) }
+    var buttonScale by rememberSaveable { mutableStateOf(prefs.getFloat("button_scale", 1f)) }
+    var controlOpacity by rememberSaveable { mutableStateOf(prefs.getFloat("control_opacity", 0.85f)) }
+    var invertLook by rememberSaveable { mutableStateOf(prefs.getBoolean("invert_look", false)) }
     val tabs = listOf("Home", "Library", "Performance", "Settings")
     val tabIcons = listOf(Icons.Default.Home, Icons.Default.Gamepad, Icons.Default.Memory, Icons.Default.Settings)
     val isTablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -119,8 +124,25 @@ private fun DevEmulatorApp() {
                     when (selectedTab) {
                         0 -> HomeScreen(onLibrary = { selectedTab = 1 }, isTablet = isTablet)
                         1 -> SimpleScreen("Your library", "Your imported PC games will appear here.")
-                        2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it }, isTablet)
-                        else -> ControlSettingsScreen(controlLayout, { controlLayout = it }, joystickScale, { joystickScale = it }, buttonScale, { buttonScale = it }, controlOpacity, { controlOpacity = it }, invertLook, { invertLook = it }, onReset = { controlLayout = "Classic"; joystickScale = 1f; buttonScale = 1f; controlOpacity = 0.85f; invertLook = false }, isTablet = isTablet)
+                        2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it; prefs.edit().putString("performance_profile", it).apply() }, isTablet)
+                        else -> ControlSettingsScreen(
+                            controlLayout, { controlLayout = it; prefs.edit().putString("control_layout", it).apply() },
+                            joystickScale, { joystickScale = it; prefs.edit().putFloat("joystick_scale", it).apply() },
+                            buttonScale, { buttonScale = it; prefs.edit().putFloat("button_scale", it).apply() },
+                            controlOpacity, { controlOpacity = it; prefs.edit().putFloat("control_opacity", it).apply() },
+                            invertLook, { invertLook = it; prefs.edit().putBoolean("invert_look", it).apply() },
+                            onReset = {
+                                controlLayout = "Classic"
+                                joystickScale = 1f
+                                buttonScale = 1f
+                                controlOpacity = 0.85f
+                                invertLook = false
+                                prefs.edit().putString("control_layout", "Classic")
+                                    .putFloat("joystick_scale", 1f).putFloat("button_scale", 1f)
+                                    .putFloat("control_opacity", 0.85f).putBoolean("invert_look", false).apply()
+                            },
+                            isTablet = isTablet
+                        )
                     }
                 }
             }
