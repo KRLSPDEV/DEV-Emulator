@@ -1,0 +1,233 @@
+package com.krlspdev.devemulator
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val Night = Color(0xFF08070D)
+private val Panel = Color(0xFF15111F)
+private val Purple = Color(0xFF9B4DFF)
+private val Violet = Color(0xFF6D28D9)
+private val Pink = Color(0xFFE04BFF)
+private val Muted = Color(0xFFAAA2B8)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { DevEmulatorApp() }
+    }
+}
+
+@Composable
+private fun DevEmulatorApp() {
+    var selectedTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Home", "Library", "Performance", "Settings")
+    val tabIcons = listOf(Icons.Default.Home, Icons.Default.Gamepad, Icons.Default.Memory, Icons.Default.Settings)
+
+    MaterialTheme {
+        Scaffold(
+            containerColor = Night,
+            bottomBar = {
+                NavigationBar(containerColor = Color(0xFF100D17), contentColor = Purple) {
+                    tabs.forEachIndexed { index, label ->
+                        NavigationBarItem(
+                            selected = selectedTab == index,
+                            onClick = { selectedTab = index },
+                            icon = { Icon(tabIcons[index], contentDescription = label) },
+                            label = { Text(label, fontSize = 10.sp) }
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier.fillMaxSize().background(Night).padding(padding).padding(horizontal = 18.dp)
+            ) {
+                Header()
+                when (selectedTab) {
+                    0 -> HomeScreen(onLibrary = { selectedTab = 1 })
+                    1 -> SimpleScreen("Your library", "Your imported PC games will appear here.")
+                    2 -> SimpleScreen("Performance", "Performance profiles and graphics options will live here.")
+                    else -> SimpleScreen("Settings", "Customize the DEV Emulator experience.")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 18.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+                .background(Brush.linearGradient(listOf(Purple, Violet, Pink))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("D", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.width(11.dp))
+        Column {
+            Text("DEV EMULATOR", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Text("PLAY BEYOND LIMITS", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.clip(CircleShape).background(Color(0xFF18251D)).padding(horizontal = 10.dp, vertical = 7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF39D98A)))
+                Spacer(Modifier.width(6.dp))
+                Text("BETA", color = Color(0xFF7DE6AD), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(onLibrary: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Box(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF291044), Color(0xFF130D20), Color(0xFF09080E))))
+                .padding(20.dp)
+        ) {
+            Column {
+                Text("YOUR PC GAMES.\nON ANDROID.", color = Color.White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(8.dp))
+                Text("A new way to explore your PC game library.", color = Muted, fontSize = 12.sp)
+                Spacer(Modifier.height(17.dp))
+                Button(
+                    onClick = onLibrary,
+                    colors = ButtonDefaults.buttonColors(containerColor = Violet),
+                    shape = RoundedCornerShape(13.dp)
+                ) {
+                    Icon(Icons.Default.Gamepad, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("OPEN GAME LIBRARY", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        SectionTitle("QUICK ACCESS", "SHORTCUTS")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickTile("Add game", "Import a game", Icons.Default.Add, Modifier.weight(1f))
+            QuickTile("Device", "Check hardware", Icons.Default.Memory, Modifier.weight(1f))
+        }
+
+        SectionTitle("YOUR LIBRARY", "0 GAMES")
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(Panel).padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Gamepad, contentDescription = null, tint = Purple, modifier = Modifier.size(34.dp))
+                Spacer(Modifier.height(9.dp))
+                Text("Your library is waiting", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Import compatible PC games to get started.", color = Muted, fontSize = 11.sp)
+            }
+        }
+
+        SectionTitle("DEVICE OVERVIEW", "DETECTED LOCALLY")
+        DeviceCard()
+        Text("DEV Emulator • Early development build", color = Color(0xFF716A7D), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, trailing: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        Spacer(Modifier.weight(1f))
+        Text(trailing, color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun QuickTile(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.clip(RoundedCornerShape(16.dp)).background(Panel).padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF302044)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Pink, modifier = Modifier.size(19.dp))
+        }
+        Spacer(Modifier.width(9.dp))
+        Column {
+            Text(title, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = Muted, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun DeviceCard() {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Panel).padding(15.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Memory, contentDescription = null, tint = Purple)
+            Spacer(Modifier.width(9.dp))
+            Text("Android device", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Spacer(Modifier.weight(1f))
+            Text("DETECTION PENDING", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Hardware details will be detected on your phone.", color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun SimpleScreen(title: String, description: String) {
+    Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
+        Text(title, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        Text(description, color = Muted, fontSize = 13.sp)
+    }
+}
