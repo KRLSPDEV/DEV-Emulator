@@ -95,6 +95,9 @@ private fun DevEmulatorApp() {
     var importedGames by rememberSaveable {
         mutableStateOf(prefs.getStringSet("imported_games", emptySet())?.toList() ?: emptyList())
     }
+    var steamGames by rememberSaveable {
+        mutableStateOf(prefs.getStringSet("steam_games", emptySet())?.toSet() ?: emptySet())
+    }
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { selectedUris ->
@@ -157,10 +160,17 @@ private fun DevEmulatorApp() {
                         0 -> HomeScreen(onLibrary = { selectedTab = 1 }, isTablet = isTablet)
                         1 -> LibraryScreen(
                             games = importedGames,
+                            steamGames = steamGames,
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
                             onRemove = { entry ->
                                 importedGames = importedGames.filterNot { it == entry }
-                                prefs.edit().putStringSet("imported_games", importedGames.toSet()).apply()
+                                steamGames = steamGames - entry
+                                prefs.edit().putStringSet("imported_games", importedGames.toSet())
+                                    .putStringSet("steam_games", steamGames).apply()
+                            },
+                            onMarkSteam = { entry ->
+                                steamGames = if (entry in steamGames) steamGames - entry else steamGames + entry
+                                prefs.edit().putStringSet("steam_games", steamGames).apply()
                             },
                             onOpenController = { showController = true }
                         )
@@ -202,10 +212,14 @@ private fun DevEmulatorApp() {
 @Composable
 private fun LibraryScreen(
     games: List<String>,
+    steamGames: Set<String>,
     onImport: () -> Unit,
     onRemove: (String) -> Unit,
+    onMarkSteam: (String) -> Unit,
     onOpenController: () -> Unit
 ) {
+    var libraryFilter by rememberSaveable { mutableStateOf("All Games") }
+    val visibleGames = if (libraryFilter == "Steam Games") games.filter { it in steamGames } else games
     Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -222,7 +236,32 @@ private fun LibraryScreen(
                 Text("IMPORT GAME", fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
-        if (games.isEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("All Games", "Steam Games").forEach { filter ->
+                val selected = libraryFilter == filter
+                Text(
+                    filter,
+                    color = if (selected) Color.White else Muted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) Violet else Panel)
+                        .clickable { libraryFilter = filter }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                )
+            }
+        }
+        if (libraryFilter == "Steam Games") {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF182C50), Panel))).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("STEAM GAMES", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Mark imported game files as Steam titles to organize them here. Steam account syncing and game launching need additional integration.", color = Muted, fontSize = 10.sp)
+            }
+        }
+        if (visibleGames.isEmpty()) {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF28143D), Panel)))
@@ -241,7 +280,7 @@ private fun LibraryScreen(
                 Text("Supported file examples: .exe, .msi, .zip, .7z and .iso", color = Muted, fontSize = 9.sp)
             }
         } else {
-            games.forEach { entry ->
+            visibleGames.forEach { entry ->
                 val gameName = entry.substringAfter('\t', "Imported game file")
                 val fileUri = entry.substringBefore('\t')
                 Row(
@@ -256,8 +295,13 @@ private fun LibraryScreen(
                         Text(gameName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(Uri.parse(fileUri).lastPathSegment ?: "Imported file", color = Muted, fontSize = 9.sp, maxLines = 1)
                     }
-                    Text("REMOVE", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onRemove(entry) }.padding(9.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(if (entry in steamGames) "STEAM ✓" else "MARK STEAM", color = if (entry in steamGames) Color(0xFF80B7FF) else Purple,
+                            fontSize = 8.sp, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onMarkSteam(entry) }.padding(6.dp))
+                        Text("REMOVE", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onRemove(entry) }.padding(6.dp))
+                    }
                 }
             }
             Button(onClick = onImport, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30233D)), shape = RoundedCornerShape(12.dp)) {
