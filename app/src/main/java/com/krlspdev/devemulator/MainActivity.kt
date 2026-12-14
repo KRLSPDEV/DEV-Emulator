@@ -1,8 +1,12 @@
 package com.krlspdev.devemulator
 
 import android.os.Bundle
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,6 +92,31 @@ private fun DevEmulatorApp() {
     var controlOpacity by rememberSaveable { mutableStateOf(prefs.getFloat("control_opacity", 0.85f)) }
     var invertLook by rememberSaveable { mutableStateOf(prefs.getBoolean("invert_look", false)) }
     var showController by rememberSaveable { mutableStateOf(false) }
+    var importedGames by rememberSaveable {
+        mutableStateOf(prefs.getStringSet("imported_games", emptySet())?.toList() ?: emptyList())
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { selectedUris ->
+        if (selectedUris.isNotEmpty()) {
+            val additions = selectedUris.map { uri ->
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                val displayName = runCatching {
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }
+                }.getOrNull() ?: uri.lastPathSegment ?: "Imported game file"
+                "${uri}\t${displayName}"
+            }
+            importedGames = (importedGames + additions).distinctBy { it.substringBefore('\t') }
+            prefs.edit().putStringSet("imported_games", importedGames.toSet()).apply()
+        }
+    }
     val tabs = listOf("Home", "Library", "Performance", "Settings")
     val tabIcons = listOf(Icons.Default.Home, Icons.Default.Gamepad, Icons.Default.Memory, Icons.Default.Settings)
     val isTablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -126,7 +155,15 @@ private fun DevEmulatorApp() {
                     Header()
                     when (selectedTab) {
                         0 -> HomeScreen(onLibrary = { selectedTab = 1 }, isTablet = isTablet)
-                        1 -> LibraryScreen(onOpenController = { showController = true })
+                        1 -> LibraryScreen(
+                            games = importedGames,
+                            onImport = { importLauncher.launch(arrayOf("*/*")) },
+                            onRemove = { entry ->
+                                importedGames = importedGames.filterNot { it == entry }
+                                prefs.edit().putStringSet("imported_games", importedGames.toSet()).apply()
+                            },
+                            onOpenController = { showController = true }
+                        )
                         2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it; prefs.edit().putString("performance_profile", it).apply() }, isTablet)
                         else -> ControlSettingsScreen(
                             controlLayout, { controlLayout = it; prefs.edit().putString("control_layout", it).apply() },
@@ -163,19 +200,85 @@ private fun DevEmulatorApp() {
 }
 
 @Composable
-private fun LibraryScreen(onOpenController: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("YOUR LIBRARY", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        LibraryEmptyCard()
+private fun LibraryScreen(
+    games: List<String>,
+    onImport: () -> Unit,
+    onRemove: (String) -> Unit,
+    onOpenController: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("YOUR LIBRARY", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${games.size} imported file${if (games.size == 1) "" else "s"}", color = Muted, fontSize = 11.sp)
+            }
+            Button(
+                onClick = onImport,
+                colors = ButtonDefaults.buttonColors(containerColor = Violet),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("IMPORT GAME", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (games.isEmpty()) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF28143D), Panel)))
+                    .padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Default.Gamepad, contentDescription = null, tint = Pink, modifier = Modifier.size(42.dp))
+                Text("Your game library starts here", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Choose a game file from your device. Imported file access is remembered for this app.", color = Muted, fontSize = 11.sp)
+                Button(onClick = onImport, colors = ButtonDefaults.buttonColors(containerColor = Violet), shape = RoundedCornerShape(12.dp)) {
+                    Icon(Icons.Default.Add, contentDescription = null)
+                    Spacer(Modifier.width(7.dp))
+                    Text("BROWSE GAME FILES")
+                }
+                Text("Supported file examples: .exe, .msi, .zip, .7z and .iso", color = Muted, fontSize = 9.sp)
+            }
+        } else {
+            games.forEach { entry ->
+                val gameName = entry.substringAfter('\t', "Imported game file")
+                val fileUri = entry.substringBefore('\t')
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF302044)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Gamepad, contentDescription = null, tint = Pink)
+                    }
+                    Spacer(Modifier.width(11.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(gameName, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(Uri.parse(fileUri).lastPathSegment ?: "Imported file", color = Muted, fontSize = 9.sp, maxLines = 1)
+                    }
+                    Text("REMOVE", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { onRemove(entry) }.padding(9.dp))
+                }
+            }
+            Button(onClick = onImport, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30233D)), shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(7.dp))
+                Text("IMPORT MORE FILES")
+            }
+        }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("PLAYSTATION-STYLE TOUCH CONTROLLER", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Try the on-screen controller layout while game launching is being developed.", color = Muted, fontSize = 11.sp)
+            Text("Open the on-screen controller layout to test its touch buttons.", color = Muted, fontSize = 11.sp)
             Button(onClick = onOpenController, colors = ButtonDefaults.buttonColors(containerColor = Violet), shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Default.Gamepad, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text("OPEN CONTROLLER OVERLAY")
             }
         }
+        Text(
+            "Imported files are added to your library, but launching Windows games is not available until the Wine/Box64 runtime and game input bridge are integrated.",
+            color = Muted, fontSize = 10.sp, lineHeight = 15.sp
+        )
     }
 }
 
