@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -88,7 +90,7 @@ private fun DevEmulatorApp() {
             }
         ) { padding ->
             Column(
-                modifier = Modifier.fillMaxSize().background(Night).padding(padding).padding(horizontal = 18.dp)
+                modifier = Modifier.fillMaxSize().background(Night).padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
             ) {
                 Header()
                 when (selectedTab) {
