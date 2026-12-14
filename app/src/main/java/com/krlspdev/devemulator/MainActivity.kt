@@ -41,6 +41,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,6 +87,7 @@ private fun DevEmulatorApp() {
     var buttonScale by rememberSaveable { mutableStateOf(prefs.getFloat("button_scale", 1f)) }
     var controlOpacity by rememberSaveable { mutableStateOf(prefs.getFloat("control_opacity", 0.85f)) }
     var invertLook by rememberSaveable { mutableStateOf(prefs.getBoolean("invert_look", false)) }
+    var showController by rememberSaveable { mutableStateOf(false) }
     val tabs = listOf("Home", "Library", "Performance", "Settings")
     val tabIcons = listOf(Icons.Default.Home, Icons.Default.Gamepad, Icons.Default.Memory, Icons.Default.Settings)
     val isTablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -123,7 +126,7 @@ private fun DevEmulatorApp() {
                     Header()
                     when (selectedTab) {
                         0 -> HomeScreen(onLibrary = { selectedTab = 1 }, isTablet = isTablet)
-                        1 -> SimpleScreen("Your library", "Your imported PC games will appear here.")
+                        1 -> LibraryScreen(onOpenController = { showController = true })
                         2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it; prefs.edit().putString("performance_profile", it).apply() }, isTablet)
                         else -> ControlSettingsScreen(
                             controlLayout, { controlLayout = it; prefs.edit().putString("control_layout", it).apply() },
@@ -147,6 +150,99 @@ private fun DevEmulatorApp() {
                 }
             }
         }
+        if (showController) {
+            ControllerOverlay(
+                onClose = { showController = false },
+                buttonScale = buttonScale,
+                joystickScale = joystickScale,
+                opacity = controlOpacity,
+                layout = controlLayout
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(onOpenController: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("YOUR LIBRARY", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        LibraryEmptyCard()
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("PLAYSTATION-STYLE TOUCH CONTROLLER", color = Purple, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Try the on-screen controller layout while game launching is being developed.", color = Muted, fontSize = 11.sp)
+            Button(onClick = onOpenController, colors = ButtonDefaults.buttonColors(containerColor = Violet), shape = RoundedCornerShape(12.dp)) {
+                Icon(Icons.Default.Gamepad, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("OPEN CONTROLLER OVERLAY")
+            }
+        }
+    }
+}
+
+@Composable
+private fun ControllerOverlay(
+    onClose: () -> Unit,
+    buttonScale: Float,
+    joystickScale: Float,
+    opacity: Float,
+    layout: String
+) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        var pressed by remember { mutableStateOf("") }
+        val alpha = opacity.coerceIn(0.2f, 1f)
+        val faceSize = (54f * buttonScale).coerceIn(38f, 76f).dp
+        val stickSize = (116f * joystickScale).coerceIn(82f, 150f).dp
+        Box(Modifier.fillMaxSize().background(Color(0xE6080610)).padding(12.dp)) {
+            Text("DEV CONTROLLER  •  TOUCH TEST", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
+            Text("✕", color = Color.White, modifier = Modifier.align(Alignment.TopEnd).clip(CircleShape).clickable { onClose() }.padding(12.dp))
+            Row(Modifier.fillMaxSize().padding(top = 42.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ControllerPadButton("L2", pressed, { pressed = "L2" }, faceSize * 0.8f, alpha)
+                    ControllerPadButton("L1", pressed, { pressed = "L1" }, faceSize * 0.8f, alpha)
+                    ControllerStick(stickSize, pressed == "LEFT STICK", { pressed = "LEFT STICK" }, alpha)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("←", "↓", "↑", "→").forEach { ControllerPadButton(it, pressed, { pressed = it }, faceSize * 0.72f, alpha) }
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ControllerPadButton("R1", pressed, { pressed = "R1" }, faceSize * 0.8f, alpha)
+                        ControllerPadButton("R2", pressed, { pressed = "R2" }, faceSize * 0.8f, alpha)
+                    }
+                    ControllerStick(stickSize, pressed == "RIGHT STICK", { pressed = "RIGHT STICK" }, alpha)
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (layout == "Compact") 3.dp else 8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            ControllerPadButton("△", pressed, { pressed = "△" }, faceSize, alpha)
+                            ControllerPadButton("□", pressed, { pressed = "□" }, faceSize, alpha)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            ControllerPadButton("○", pressed, { pressed = "○" }, faceSize, alpha)
+                            ControllerPadButton("✕", pressed, { pressed = "✕" }, faceSize, alpha)
+                        }
+                    }
+                }
+            }
+            Row(Modifier.align(Alignment.BottomCenter), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                ControllerPadButton("SHARE", pressed, { pressed = "SHARE" }, 64.dp, alpha)
+                ControllerPadButton("OPTIONS", pressed, { pressed = "OPTIONS" }, 64.dp, alpha)
+                Text("Pressed: ${pressed.ifEmpty { "—" }}", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(12.dp))
+            }
+            Text("Touch layout test only — game input connection is not integrated yet.", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+        }
+    }
+}
+
+@Composable
+private fun ControllerPadButton(label: String, pressed: String, onPress: () -> Unit, size: androidx.compose.ui.unit.Dp, alpha: Float) {
+    Box(Modifier.size(size).clip(CircleShape).background(if (pressed == label) Pink.copy(alpha = alpha) else Purple.copy(alpha = alpha * 0.28f)).clickable { onPress() }, contentAlignment = Alignment.Center) {
+        Text(label, color = Color.White.copy(alpha = alpha), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun ControllerStick(size: androidx.compose.ui.unit.Dp, active: Boolean, onPress: () -> Unit, alpha: Float) {
+    Box(Modifier.size(size).clip(CircleShape).background(Color(0xFF241934).copy(alpha = alpha)).clickable { onPress() }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size * 0.48f).clip(CircleShape).background((if (active) Pink else Purple).copy(alpha = alpha)))
     }
 }
 
