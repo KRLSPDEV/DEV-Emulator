@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -373,44 +374,66 @@ private fun ControllerOverlay(
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         var pressed by remember { mutableStateOf("") }
         val alpha = opacity.coerceIn(0.2f, 1f)
-        val faceSize = (54f * buttonScale).coerceIn(38f, 76f).dp
-        val stickSize = (116f * joystickScale).coerceIn(82f, 150f).dp
-        Box(Modifier.fillMaxSize().background(Color(0xE6080610)).padding(12.dp)) {
-            Text("DEV CONTROLLER  •  TOUCH TEST", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
-            Text("✕", color = Color.White, modifier = Modifier.align(Alignment.TopEnd).clip(CircleShape).clickable { onClose() }.padding(12.dp))
-            Row(Modifier.fillMaxSize().padding(top = 42.dp, bottom = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ControllerPadButton("L2", pressed, { pressed = "L2" }, faceSize * 0.8f, alpha)
-                    ControllerPadButton("L1", pressed, { pressed = "L1" }, faceSize * 0.8f, alpha)
-                    ControllerStick(stickSize, pressed == "LEFT STICK", { pressed = "LEFT STICK" }, alpha)
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(Color(0xE6080610)).padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            val fit = minOf((maxWidth / 740.dp), (maxHeight / 300.dp), 1f).coerceIn(0.55f, 1f)
+            val faceSize = (42f * buttonScale * fit).coerceIn(27f, 48f).dp
+            val shoulderSize = faceSize * 0.78f
+            val stickSize = (94f * joystickScale * fit).coerceIn(58f, 104f).dp
+            Text("DEV CONTROLLER", color = Purple, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+            Text("✕", color = Color.White, fontSize = 18.sp,
+                modifier = Modifier.align(Alignment.TopEnd).clip(CircleShape).clickable { onClose() }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Row(
+                Modifier.fillMaxWidth().align(Alignment.Center).padding(top = 14.dp, bottom = 30.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        listOf("←", "↓", "↑", "→").forEach { ControllerPadButton(it, pressed, { pressed = it }, faceSize * 0.72f, alpha) }
+                        ControllerPadButton("L1", pressed, { pressed = "L1" }, shoulderSize, alpha)
+                        ControllerPadButton("L2", pressed, { pressed = "L2" }, shoulderSize, alpha)
+                    }
+                    ControllerStick(stickSize, pressed == "LEFT STICK", { pressed = "LEFT STICK" }, alpha)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        ControllerPadButton("↑", pressed, { pressed = "↑" }, faceSize * 0.68f, alpha)
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            ControllerPadButton("←", pressed, { pressed = "←" }, faceSize * 0.68f, alpha)
+                            ControllerPadButton("↓", pressed, { pressed = "↓" }, faceSize * 0.68f, alpha)
+                            ControllerPadButton("→", pressed, { pressed = "→" }, faceSize * 0.68f, alpha)
+                        }
                     }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ControllerPadButton("R1", pressed, { pressed = "R1" }, faceSize * 0.8f, alpha)
-                        ControllerPadButton("R2", pressed, { pressed = "R2" }, faceSize * 0.8f, alpha)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        ControllerPadButton("R1", pressed, { pressed = "R1" }, shoulderSize, alpha)
+                        ControllerPadButton("R2", pressed, { pressed = "R2" }, shoulderSize, alpha)
                     }
-                    ControllerStick(stickSize, pressed == "RIGHT STICK", { pressed = "RIGHT STICK" }, alpha)
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (layout == "Compact") 3.dp else 8.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            ControllerPadButton("△", pressed, { pressed = "△" }, faceSize, alpha)
-                            ControllerPadButton("□", pressed, { pressed = "□" }, faceSize, alpha)
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            ControllerPadButton("○", pressed, { pressed = "○" }, faceSize, alpha)
-                            ControllerPadButton("✕", pressed, { pressed = "✕" }, faceSize, alpha)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ControllerStick(stickSize, pressed == "RIGHT STICK", { pressed = "RIGHT STICK" }, alpha)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ControllerPadButton("△", pressed, { pressed = "△" }, faceSize, alpha)
+                                ControllerPadButton("○", pressed, { pressed = "○" }, faceSize, alpha)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ControllerPadButton("□", pressed, { pressed = "□" }, faceSize, alpha)
+                                ControllerPadButton("✕", pressed, { pressed = "✕" }, faceSize, alpha)
+                            }
                         }
                     }
                 }
             }
-            Row(Modifier.align(Alignment.BottomCenter), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                ControllerPadButton("SHARE", pressed, { pressed = "SHARE" }, 64.dp, alpha)
-                ControllerPadButton("OPTIONS", pressed, { pressed = "OPTIONS" }, 64.dp, alpha)
-                Text("Pressed: ${pressed.ifEmpty { "—" }}", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(12.dp))
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ControllerPadButton("SHARE", pressed, { pressed = "SHARE" }, (faceSize * 1.12f).coerceAtMost(52.dp), alpha)
+                ControllerPadButton("OPTIONS", pressed, { pressed = "OPTIONS" }, (faceSize * 1.12f).coerceAtMost(52.dp), alpha)
+                Text(pressed.ifEmpty { "READY" }, color = Muted, fontSize = 8.sp)
             }
-            Text("Touch layout test only — game input connection is not integrated yet.", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
         }
     }
 }
