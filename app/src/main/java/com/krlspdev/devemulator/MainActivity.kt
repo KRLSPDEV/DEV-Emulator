@@ -133,16 +133,16 @@ private fun DevEmulatorApp() {
                 runCatching {
                     val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                         ?: return@runCatching null
-                    val name = Regex("\\"name\\"\\s+\\"([^\\"]+)\\"").find(raw)?.groupValues?.get(1)
+                    val name = Regex(""" "name"\\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
                         ?: return@runCatching null
-                    val installDir = Regex("\\"installdir\\"\\s+\\"([^\\"]+)\\"").find(raw)?.groupValues?.get(1)
+                    val installDir = Regex(""" "installdir"\\s+"([^"]+)" """.trim()).find(raw)?.groupValues?.get(1)
                         ?: name
-                    val entry = "$uri\\t$name ($installDir)"
+                    val entry = "$uri\t$name ($installDir)"
                     entry
                 }.getOrNull()
             }
             if (imported.isNotEmpty()) {
-                importedGames = (importedGames + imported).distinctBy { it.substringBefore('\\t') }
+                importedGames = (importedGames + imported).distinctBy { it.substringBefore('\t') }
                 steamGames = steamGames + imported
                 prefs.edit().putStringSet("imported_games", importedGames.toSet())
                     .putStringSet("steam_games", steamGames).apply()
