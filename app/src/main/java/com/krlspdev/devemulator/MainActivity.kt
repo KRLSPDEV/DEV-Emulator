@@ -72,32 +72,46 @@ private fun DevEmulatorApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Home", "Library", "Performance", "Settings")
     val tabIcons = listOf(Icons.Default.Home, Icons.Default.Gamepad, Icons.Default.Memory, Icons.Default.Settings)
+    val isTablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
 
     MaterialTheme {
         Scaffold(
             containerColor = Night,
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF100D17), contentColor = Purple) {
+                NavigationBar(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = Color(0xFF100D17),
+                    contentColor = Purple
+                ) {
                     tabs.forEachIndexed { index, label ->
                         NavigationBarItem(
                             selected = selectedTab == index,
                             onClick = { selectedTab = index },
                             icon = { Icon(tabIcons[index], contentDescription = label) },
-                            label = { Text(label, fontSize = 10.sp) }
+                            label = { Text(label, fontSize = if (isTablet) 12.sp else 10.sp) }
                         )
                     }
                 }
             }
         ) { padding ->
-            Column(
-                modifier = Modifier.fillMaxSize().background(Night).padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)
+            Box(
+                modifier = Modifier.fillMaxSize().background(Night).padding(padding),
+                contentAlignment = Alignment.TopCenter
             ) {
-                Header()
-                when (selectedTab) {
-                    0 -> HomeScreen(onLibrary = { selectedTab = 1 })
-                    1 -> SimpleScreen("Your library", "Your imported PC games will appear here.")
-                    2 -> SimpleScreen("Performance", "Performance profiles and graphics options will live here.")
-                    else -> SimpleScreen("Settings", "Customize the DEV Emulator experience.")
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (isTablet) Modifier.widthIn(max = 1120.dp) else Modifier)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = if (isTablet) 32.dp else 18.dp)
+                ) {
+                    Header()
+                    when (selectedTab) {
+                        0 -> HomeScreen(onLibrary = { selectedTab = 1 }, isTablet = isTablet)
+                        1 -> SimpleScreen("Your library", "Your imported PC games will appear here.")
+                        2 -> SimpleScreen("Performance", "Performance profiles and graphics options will live here.")
+                        else -> SimpleScreen("Settings", "Customize the DEV Emulator experience.")
+                    }
                 }
             }
         }
@@ -134,53 +148,78 @@ private fun Header() {
 }
 
 @Composable
-private fun HomeScreen(onLibrary: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Box(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF291044), Color(0xFF130D20), Color(0xFF09080E))))
-                .padding(20.dp)
+private fun HomeScreen(onLibrary: () -> Unit, isTablet: Boolean) {
+    if (isTablet) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Column {
-                Text("YOUR PC GAMES.\nON ANDROID.", color = Color.White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.height(8.dp))
-                Text("A new way to explore your PC game library.", color = Muted, fontSize = 12.sp)
-                Spacer(Modifier.height(17.dp))
-                Button(
-                    onClick = onLibrary,
-                    colors = ButtonDefaults.buttonColors(containerColor = Violet),
-                    shape = RoundedCornerShape(13.dp)
-                ) {
-                    Icon(Icons.Default.Gamepad, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("OPEN GAME LIBRARY", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                HeroCard(onLibrary)
+                SectionTitle("QUICK ACCESS", "SHORTCUTS")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    QuickTile("Add game", "Import a game", Icons.Default.Add, Modifier.weight(1f))
+                    QuickTile("Device", "Check hardware", Icons.Default.Memory, Modifier.weight(1f))
                 }
             }
-        }
-
-        SectionTitle("QUICK ACCESS", "SHORTCUTS")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickTile("Add game", "Import a game", Icons.Default.Add, Modifier.weight(1f))
-            QuickTile("Device", "Check hardware", Icons.Default.Memory, Modifier.weight(1f))
-        }
-
-        SectionTitle("YOUR LIBRARY", "0 GAMES")
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(Panel).padding(20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.Gamepad, contentDescription = null, tint = Purple, modifier = Modifier.size(34.dp))
-                Spacer(Modifier.height(9.dp))
-                Text("Your library is waiting", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Import compatible PC games to get started.", color = Muted, fontSize = 11.sp)
+            Column(Modifier.weight(0.85f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                SectionTitle("YOUR LIBRARY", "0 GAMES")
+                LibraryEmptyCard()
+                SectionTitle("DEVICE OVERVIEW", "DETECTED LOCALLY")
+                DeviceCard()
             }
         }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            HeroCard(onLibrary)
+            SectionTitle("QUICK ACCESS", "SHORTCUTS")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickTile("Add game", "Import a game", Icons.Default.Add, Modifier.weight(1f))
+                QuickTile("Device", "Check hardware", Icons.Default.Memory, Modifier.weight(1f))
+            }
+            SectionTitle("YOUR LIBRARY", "0 GAMES")
+            LibraryEmptyCard()
+            SectionTitle("DEVICE OVERVIEW", "DETECTED LOCALLY")
+            DeviceCard()
+            Text("DEV Emulator • Early development build", color = Color(0xFF716A7D), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
+        }
+    }
+}
 
-        SectionTitle("DEVICE OVERVIEW", "DETECTED LOCALLY")
-        DeviceCard()
-        Text("DEV Emulator • Early development build", color = Color(0xFF716A7D), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
+@Composable
+private fun HeroCard(onLibrary: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF291044), Color(0xFF130D20), Color(0xFF09080E))))
+            .padding(20.dp)
+    ) {
+        Column {
+            Text("YOUR PC GAMES.\\nON ANDROID.", color = Color.White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(8.dp))
+            Text("A new way to explore your PC game library.", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(17.dp))
+            Button(onClick = onLibrary, colors = ButtonDefaults.buttonColors(containerColor = Violet), shape = RoundedCornerShape(13.dp)) {
+                Icon(Icons.Default.Gamepad, contentDescription = null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("OPEN GAME LIBRARY", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryEmptyCard() {
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.Gamepad, contentDescription = null, tint = Purple, modifier = Modifier.size(34.dp))
+            Spacer(Modifier.height(9.dp))
+            Text("Your library is waiting", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("Import compatible PC games to get started.", color = Muted, fontSize = 11.sp)
+        }
     }
 }
 
