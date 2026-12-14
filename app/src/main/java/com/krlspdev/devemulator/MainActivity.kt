@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,6 +75,11 @@ class MainActivity : ComponentActivity() {
 private fun DevEmulatorApp() {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var performanceProfile by rememberSaveable { mutableStateOf("Balanced") }
+    var controlLayout by rememberSaveable { mutableStateOf("Classic") }
+    var joystickScale by rememberSaveable { mutableStateOf(1f) }
+    var buttonScale by rememberSaveable { mutableStateOf(1f) }
+    var controlOpacity by rememberSaveable { mutableStateOf(0.85f) }
+    var invertLook by rememberSaveable { mutableStateOf(false) }
     val tabs = listOf("Home", "Library", "Performance", "Settings")
     val tabIcons = listOf(Icons.Default.Home, Icons.Default.Gamepad, Icons.Default.Memory, Icons.Default.Settings)
     val isTablet = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
@@ -114,7 +120,7 @@ private fun DevEmulatorApp() {
                         0 -> HomeScreen(onLibrary = { selectedTab = 1 }, isTablet = isTablet)
                         1 -> SimpleScreen("Your library", "Your imported PC games will appear here.")
                         2 -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it }, isTablet)
-                        else -> PerformanceSettingsScreen(performanceProfile, { performanceProfile = it }, isTablet)
+                        else -> ControlSettingsScreen(controlLayout, { controlLayout = it }, joystickScale, { joystickScale = it }, buttonScale, { buttonScale = it }, controlOpacity, { controlOpacity = it }, invertLook, { invertLook = it }, onReset = { controlLayout = "Classic"; joystickScale = 1f; buttonScale = 1f; controlOpacity = 0.85f; invertLook = false }, isTablet = isTablet)
                     }
                 }
             }
@@ -367,6 +373,155 @@ private fun ProfileCard(
         Text(profile.third, color = Purple, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
         if (selected) {
             Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Purple))
+        }
+    }
+}
+
+@Composable
+private fun ControlSettingsScreen(
+    layout: String,
+    onLayoutChange: (String) -> Unit,
+    joystickScale: Float,
+    onJoystickScaleChange: (Float) -> Unit,
+    buttonScale: Float,
+    onButtonScaleChange: (Float) -> Unit,
+    opacity: Float,
+    onOpacityChange: (Float) -> Unit,
+    invertLook: Boolean,
+    onInvertLookChange: (Boolean) -> Unit,
+    onReset: () -> Unit,
+    isTablet: Boolean
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
+    ) {
+        Text("CONTROL SETTINGS", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Customize your on-screen controller layout and touch controls.", color = Muted, fontSize = 13.sp)
+
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("LAYOUT PRESET", color = Purple, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Classic", "Compact", "Wide").forEach { option ->
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(if (layout == option) Color(0xFF392052) else Color(0xFF211B2B))
+                            .clickable { onLayoutChange(option) }.padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(option, color = if (layout == option) Color.White else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Text("Preview", color = Muted, fontSize = 10.sp)
+            ControlPreview(layout, joystickScale, buttonScale, opacity)
+        }
+
+        if (isTablet) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SliderSetting("Joystick size", joystickScale, "Small", "Large", onJoystickScaleChange)
+                    SliderSetting("Button size", buttonScale, "Small", "Large", onButtonScaleChange)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SliderSetting("Control opacity", opacity, "Transparent", "Solid", onOpacityChange)
+                    ToggleSetting("Invert look axis", invertLook, onInvertLookChange)
+                }
+            }
+        } else {
+            SliderSetting("Joystick size", joystickScale, "Small", "Large", onJoystickScaleChange)
+            SliderSetting("Button size", buttonScale, "Small", "Large", onButtonScaleChange)
+            SliderSetting("Control opacity", opacity, "Transparent", "Solid", onOpacityChange)
+            ToggleSetting("Invert look axis", invertLook, onInvertLookChange)
+        }
+
+        Button(
+            onClick = onReset,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30233D)),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("RESET CONTROLS", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        Text(
+            "Note: These settings currently save your control preferences and preview the layout. They will affect gameplay once the on-screen controller is connected to the emulator engine.",
+            color = Muted,
+            fontSize = 10.sp,
+            lineHeight = 16.sp
+        )
+    }
+}
+
+@Composable
+private fun SliderSetting(
+    title: String,
+    value: Float,
+    lowLabel: String,
+    highLabel: String,
+    onValueChange: (Float) -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("${(value * 100).toInt()}%", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(value = value, onValueChange = onValueChange, valueRange = 0.5f..1.5f)
+        Row {
+            Text(lowLabel, color = Muted, fontSize = 9.sp)
+            Spacer(Modifier.weight(1f))
+            Text(highLabel, color = Muted, fontSize = 9.sp)
+        }
+    }
+}
+
+@Composable
+private fun ToggleSetting(title: String, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel)
+            .clickable { onToggle(!enabled) }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(if (enabled) "Enabled" else "Disabled", color = Muted, fontSize = 10.sp)
+        }
+        Text(if (enabled) "ON" else "OFF", color = if (enabled) Pink else Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun ControlPreview(layout: String, joystickScale: Float, buttonScale: Float, opacity: Float) {
+    val alpha = opacity.coerceIn(0.2f, 1f)
+    val joystickSize = (58 * joystickScale).coerceIn(38f, 92f).dp
+    val buttonSize = (38 * buttonScale).coerceIn(28f, 64f).dp
+    Row(
+        Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF0B0910)).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(joystickSize).clip(CircleShape)
+                .background(Purple.copy(alpha = alpha * 0.25f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(Modifier.size(joystickSize * 0.42f).clip(CircleShape).background(Purple.copy(alpha = alpha)))
+        }
+        Spacer(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(if (layout == "Compact") 5.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf("A", "B", "X", "Y").forEach { label ->
+                Box(
+                    Modifier.size(buttonSize).clip(CircleShape)
+                        .background(Pink.copy(alpha = alpha * 0.3f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(label, color = Color.White.copy(alpha = alpha), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }
