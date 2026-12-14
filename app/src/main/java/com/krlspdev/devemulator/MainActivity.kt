@@ -535,14 +535,16 @@ private fun ControlPreview(layout: String, joystickScale: Float, buttonScale: Fl
             Box(Modifier.size(joystickSize * 0.42f).clip(CircleShape).background(Purple.copy(alpha = alpha)))
         }
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(if (layout == "Compact") 5.dp else if (layout == "Wide") 14.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf("A", "B", "X", "Y").forEach { label ->
-                Box(
-                    Modifier.size(buttonSize).clip(CircleShape)
-                        .background(Pink.copy(alpha = alpha * 0.3f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, color = Color.White.copy(alpha = alpha), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (layout == "Compact") 5.dp else if (layout == "Wide") 14.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("A", "B", "X", "Y").forEach { label ->
+                    Box(
+                        Modifier.size(buttonSize).clip(CircleShape)
+                            .background(Pink.copy(alpha = alpha * 0.3f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = Color.White.copy(alpha = alpha), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
             Text(if (invertLook) "LOOK: INVERTED" else "LOOK: NORMAL", color = Muted, fontSize = 8.sp)
