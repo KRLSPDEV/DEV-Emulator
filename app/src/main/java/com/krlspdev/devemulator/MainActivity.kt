@@ -277,7 +277,8 @@ private fun PerformanceSettingsScreen(
     val profiles = listOf(
         Triple("Battery saver", "Prioritizes lower power use and a cooler device.", "LOW POWER"),
         Triple("Balanced", "A middle-ground preset for everyday use.", "RECOMMENDED"),
-        Triple("Performance", "Prioritizes responsiveness when the device has room.", "HIGHER LOAD")
+        Triple("Performance", "Prioritizes responsiveness when the device has room.", "HIGHER LOAD"),
+        Triple("eSports", "A low-distraction preset designed for responsive gameplay sessions.", "LOW OVERHEAD")
     )
 
     Column(
