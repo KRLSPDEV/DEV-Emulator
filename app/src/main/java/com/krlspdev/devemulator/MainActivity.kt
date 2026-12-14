@@ -266,7 +266,7 @@ private fun DevEmulatorApp() {
                             onImport = { importLauncher.launch(arrayOf("*/*")) },
                             importedMods = importedMods,
                             modImportStatus = modImportStatus,
-                            onImportMods = { modArchiveLauncher.launch(arrayOf("application/zip", "application/java-archive", "application/octet-stream")) },
+                            onImportMods = { modArchiveLauncher.launch(arrayOf("*/*")) },
                             onRemove = { entry ->
                                 importedGames = importedGames.filterNot { it == entry }
                                 steamGames = steamGames - entry
