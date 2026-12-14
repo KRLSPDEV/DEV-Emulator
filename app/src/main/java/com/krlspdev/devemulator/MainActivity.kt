@@ -439,7 +439,7 @@ private fun ControlSettingsScreen(
                 }
             }
             Text("Preview", color = Muted, fontSize = 10.sp)
-            ControlPreview(layout, joystickScale, buttonScale, opacity)
+            ControlPreview(layout, joystickScale, buttonScale, opacity, invertLook)
         }
 
         if (isTablet) {
@@ -449,7 +449,7 @@ private fun ControlSettingsScreen(
                     SliderSetting("Button size", buttonScale, "Small", "Large", onButtonScaleChange)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SliderSetting("Control opacity", opacity, "Transparent", "Solid", onOpacityChange)
+                    SliderSetting("Control opacity", opacity, "Transparent", "Solid", onOpacityChange, 0.2f..1f)
                     ToggleSetting("Invert look axis", invertLook, onInvertLookChange)
                 }
             }
@@ -482,7 +482,8 @@ private fun SliderSetting(
     value: Float,
     lowLabel: String,
     highLabel: String,
-    onValueChange: (Float) -> Unit
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float> = 0.5f..1.5f
 ) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(14.dp),
@@ -492,7 +493,7 @@ private fun SliderSetting(
             Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("${(value * 100).toInt()}%", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
-        Slider(value = value, onValueChange = onValueChange, valueRange = 0.5f..1.5f)
+        Slider(value = value.coerceIn(valueRange.start, valueRange.endInclusive), onValueChange = onValueChange, valueRange = valueRange)
         Row {
             Text(lowLabel, color = Muted, fontSize = 9.sp)
             Spacer(Modifier.weight(1f))
@@ -517,7 +518,7 @@ private fun ToggleSetting(title: String, enabled: Boolean, onToggle: (Boolean) -
 }
 
 @Composable
-private fun ControlPreview(layout: String, joystickScale: Float, buttonScale: Float, opacity: Float) {
+private fun ControlPreview(layout: String, joystickScale: Float, buttonScale: Float, opacity: Float, invertLook: Boolean) {
     val alpha = opacity.coerceIn(0.2f, 1f)
     val joystickSize = (58 * joystickScale).coerceIn(38f, 92f).dp
     val buttonSize = (38 * buttonScale).coerceIn(28f, 64f).dp
@@ -534,7 +535,7 @@ private fun ControlPreview(layout: String, joystickScale: Float, buttonScale: Fl
             Box(Modifier.size(joystickSize * 0.42f).clip(CircleShape).background(Purple.copy(alpha = alpha)))
         }
         Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(if (layout == "Compact") 5.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(if (layout == "Compact") 5.dp else if (layout == "Wide") 14.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("A", "B", "X", "Y").forEach { label ->
                 Box(
                     Modifier.size(buttonSize).clip(CircleShape)
@@ -544,6 +545,7 @@ private fun ControlPreview(layout: String, joystickScale: Float, buttonScale: Fl
                     Text(label, color = Color.White.copy(alpha = alpha), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
+            Text(if (invertLook) "LOOK: INVERTED" else "LOOK: NORMAL", color = Muted, fontSize = 8.sp)
         }
     }
 }
