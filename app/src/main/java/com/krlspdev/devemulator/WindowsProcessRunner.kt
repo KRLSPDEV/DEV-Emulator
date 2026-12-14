@@ -22,7 +22,8 @@ internal object WindowsProcessRunner {
     data class Session(
         val process: Process,
         val executable: File,
-        val command: List<String>
+        val command: List<String>,
+        val logFile: File
     )
 
     fun layout(context: Context): Layout {
@@ -76,9 +77,12 @@ internal object WindowsProcessRunner {
             addAll(arguments)
         }
 
+        val logDirectory = File(context.filesDir, "logs").apply { mkdirs() }
+        val logFile = File(logDirectory, "game-${System.currentTimeMillis()}.log")
         val processBuilder = ProcessBuilder(command)
             .directory(gameCanonical.parentFile)
             .redirectErrorStream(true)
+            .redirectOutput(logFile)
 
         val env = processBuilder.environment()
         env["HOME"] = File(paths.rootfs, "home/dev").absolutePath
@@ -95,7 +99,7 @@ internal object WindowsProcessRunner {
         ).joinToString(File.pathSeparator)
 
         val process = processBuilder.start()
-        Session(process, gameCanonical, command)
+        Session(process, gameCanonical, command, logFile)
     }.recoverCatching { error ->
         if (error is IOException) {
             throw IOException("Could not start Box64/Wine: ${error.message}", error)
